@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Hematology CBC Assistant</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+body{background:#f4f6f9}.hero{background:#941b3d;color:white;border-radius:18px}
+.card{border:0;box-shadow:0 3px 16px #18203312}.status-low,.status-high{color:#b42318;font-weight:700}
+.status-within-illustrative-range{color:#137547;font-weight:700}
+</style>
+</head>
+<body>
+<div class="container py-4">
+  <header class="hero p-4 mb-4">
+    <h1 class="h3 mb-1">🩸 AI-Assisted Hematology CBC Assistant</h1>
+    <p class="mb-0">Educational CBC parameter flagging and interpretation support</p>
+  </header>
+  <div class="alert alert-warning">
+    <strong>Important:</strong> This educational tool uses illustrative adult reference intervals.
+    It does not diagnose disease, assess transfusion needs, or replace validated laboratory ranges
+    and qualified clinical review.
+  </div>
+  <div class="card p-4">
+    <h2 class="h5 mb-3">Enter CBC results</h2>
+    <form id="cbcForm">
+      <div class="row g-3">
+        <div class="col-md-4"><label class="form-label">Patient name (optional)</label><input class="form-control" name="patient_name"></div>
+        <div class="col-md-2"><label class="form-label">Age</label><input class="form-control" name="age" type="number" min="0"></div>
+        <div class="col-md-2"><label class="form-label">Sex</label><select class="form-select" name="sex"><option value="">Not specified</option><option>Female</option><option>Male</option><option>Other</option></select></div>
+        <div class="col-md-4"><label class="form-label">Hemoglobin (g/dL)</label><input class="form-control" name="hemoglobin" type="number" step="0.1" min="0" required></div>
+        <div class="col-md-4"><label class="form-label">RBC (million/µL)</label><input class="form-control" name="rbc" type="number" step="0.01" min="0" required></div>
+        <div class="col-md-4"><label class="form-label">WBC (cells/µL)</label><input class="form-control" name="wbc" type="number" step="1" min="0" required></div>
+        <div class="col-md-4"><label class="form-label">Platelets (cells/µL)</label><input class="form-control" name="platelets" type="number" step="1" min="0" required></div>
+        <div class="col-md-4"><label class="form-label">MCV (fL)</label><input class="form-control" name="mcv" type="number" step="0.1" min="0" required></div>
+        <div class="col-md-4"><label class="form-label">MCH (pg)</label><input class="form-control" name="mch" type="number" step="0.1" min="0" required></div>
+        <div class="col-md-4"><label class="form-label">MCHC (g/dL)</label><input class="form-control" name="mchc" type="number" step="0.1" min="0" required></div>
+      </div>
+      <button class="btn btn-danger mt-4">Analyze CBC</button>
+    </form>
+  </div>
+  <section id="results" class="mt-4 d-none">
+    <div class="card p-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h2 class="h5 mb-0">Analysis summary</h2>
+        <button class="btn btn-outline-danger btn-sm" id="downloadBtn">Download report</button>
+      </div>
+      <div class="table-responsive mt-3"><table class="table">
+        <thead><tr><th>Parameter</th><th>Result</th><th>Illustrative range</th><th>Flag</th></tr></thead>
+        <tbody id="resultRows"></tbody>
+      </table></div>
+      <h3 class="h6 mt-3">Interpretation support</h3><ul id="notes"></ul>
+    </div>
+  </section>
+  <div id="error" class="alert alert-danger mt-3 d-none"></div>
+  <footer class="text-muted small mt-4">For learning and demonstration only. Use the reference intervals supplied by your accredited laboratory.</footer>
+</div>
+<script>
+let latestPayload=null;
+const form=document.getElementById('cbcForm');
+form.addEventListener('submit',async e=>{
+ e.preventDefault(); const payload=Object.fromEntries(new FormData(form).entries()); latestPayload=payload;
+ const error=document.getElementById('error'); error.classList.add('d-none');
+ try{
+  const res=await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const data=await res.json(); if(!res.ok) throw new Error(data.error||'Unable to analyze');
+  document.getElementById('resultRows').innerHTML=data.parameters.map(p=>`<tr><td>${p.name}</td><td>${p.value} ${p.unit}</td><td>${p.reference}</td><td class="${p.status.toLowerCase().replaceAll(' ','-')}">${p.status}</td></tr>`).join('');
+  document.getElementById('notes').innerHTML=data.notes.map(n=>`<li>${n}</li>`).join('');
+  document.getElementById('results').classList.remove('d-none');
+ }catch(err){error.textContent=err.message;error.classList.remove('d-none')}
+});
+document.getElementById('downloadBtn').addEventListener('click',async()=>{
+ const res=await fetch('/api/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(latestPayload)});
+ if(!res.ok){alert('Could not generate report');return}
+ const blob=await res.blob(), url=URL.createObjectURL(blob), a=document.createElement('a');
+ a.href=url;a.download='hematology_report.txt';a.click();URL.revokeObjectURL(url);
+});
+</script>
+</body></html>
